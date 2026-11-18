@@ -239,6 +239,16 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
 
         string valueExpression = GenerateValueExpression(property);
 
+        if (IsGridLengthList(property))
+        {
+            string identifier = EscapeIdentifier(property.Name);
+            return $$"""
+            if (control.{{identifier}}.Count > 0)
+                writer.WriteAttributeString({{propertyName}}, string.Join(", ", control.{{identifier}}));
+            """;
+        }
+
+
         if (IsNumericType(property.Type))
         {
             return $$"""
@@ -272,6 +282,23 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
         string name = SymbolDisplay.FormatLiteral(property.Name, true);
         string identifier = EscapeIdentifier(property.Name);
         string type = GetTypeName(property.Type);
+
+        if (IsGridLengthList(property))
+        {
+            return $$"""
+            case {{name}}:
+            {
+                control.{{identifier}}.Clear();
+                foreach (var rawPart in value.Split(',', global::System.StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var part = rawPart.Trim();
+                    if (part.Length > 0)
+                        control.{{identifier}}.Add(global::XamlBlocksCompiler.Syntax.Controls.GridLength.Parse(part));
+                }
+                return true;
+            }
+            """;
+        }
 
         string? assignment = type switch
         {
@@ -335,6 +362,15 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
         """;
     }
 
+    private static bool IsGridLengthList(IPropertySymbol property)
+    {
+        return property.Type is INamedTypeSymbol named &&
+               named.OriginalDefinition.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == "global::System.Collections.Generic.List<T>" &&
+               named.TypeArguments.Length == 1 &&
+               GetTypeName(named.TypeArguments[0]) == "global::XamlBlocksCompiler.Syntax.Controls.GridLength";
+    }
+
+
     // ------------------------------------------------------------
     // Content deserialization
     // ------------------------------------------------------------
@@ -375,7 +411,7 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
         string attributeWriters = string.Join("\n        ", attributeProperties.Select(GenerateAttributeWriter));
 
         var writableProperties = attributeProperties
-            .Where(IsWritableProperty)
+            .Where(p => IsWritableProperty(p) || IsGridLengthList(p))
             .Select(GenerateAttributeReader)
             .Where(static reader => reader is not null)
             .ToArray();

@@ -47,6 +47,11 @@
             <Button Content="Generate Xaml" Click="GenerateXaml_Click"/>
             
             <Button x:Name="DeleteButton" Content="Delete selected element" Click="Delete_Click"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <ToggleSwitch x:Name="MicaToggle" MinWidth="0" Width="50" Toggled="MicaToggle_Toggled"/>
+                <TextBlock Text="Toggle Mica" VerticalAlignment="Center"/>
+            </StackPanel>
         </StackPanel>
         
         <!-- Toolbox -->

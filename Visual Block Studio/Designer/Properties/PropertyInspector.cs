@@ -16,23 +16,75 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
         if (syntax is not XamlControlSyntax control)
             return;
 
-        if (control is XamlContentSyntax content)
+        if (!XamlControlsPropertiesRegistry.Controls.TryGetValue(control.Name, out var properties))
+            return;
+
+        foreach (var prop in properties)
         {
-            AddBackgroundProperty(element, control);
-            AddContentProperty(element, content);
+            switch (prop)
+            {
+                case "Content":
+                    AddContentProperty(element, (XamlContentSyntax)control);
+                    break;
+                case "Text":
+                    AddTextProperty(element, (XamlTextBlockSyntax)control);
+                    break;
+                case "FontSize":
+                    AddFontSizeProperty(element, control);
+                    break;
+                case "Background":
+                    AddBackgroundProperty(element, control);
+                    break;
+                case "Foreground":
+                    {
+                        if (control is XamlTextBlockSyntax text)
+                            AddForegroundProperty(element, text);
+                        else if (control is XamlContentTextSyntax content)
+                            AddForegroundProperty(element, content);
+                        break;
+                    }
+                //case "RowDefinitions":
+                //case "ColumnDefinitions":
+                //    AddGridDefinitionsProperty(element, (XamlGridSyntax)control, prop);
+                //    break;
+                case "Width":
+                case "Height":
+                    AddSizeProperty(prop, element, control);
+                    break;
+                case "VerticalAlignment":
+                case "HorizontalAlignment":
+                    AddAlignmentProperty(prop, element, control);
+                    break;
+            }
         }
+    }
 
-        if (control is XamlTextBlockSyntax text)
+    private void AddFontSizeProperty(FrameworkElement element, XamlControlSyntax syntax)
+    {
+        switch (syntax)
         {
-            AddTextProperty(element, text);
-            AddForegroundProperty(element, text);
+            case XamlTextBlockSyntax text:
+                AddNumberProperty("Font size", text.FontSize, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        text.FontSize = value;
+                        (element as TextBlock)?.FontSize = value;
+                    });
+                });
+                break;
+            case XamlContentTextSyntax content:
+                AddNumberProperty("Font size", content.FontSize, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        content.FontSize = value;
+                        var contentControl = element as ContentControl;
+                        contentControl?.FontSize = value;
+                    });
+                });
+                break;
         }
-
-        if (control is XamlPanelSyntax panel)
-            AddBackgroundProperty(element, panel);
-
-        AddSizeProperties(element, control);
-        AddAlignmentProperties(element, control);
     }
 
     private void AddContentProperty(FrameworkElement element, XamlContentSyntax content)
@@ -65,23 +117,24 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
         });
     }
 
-    private void AddSizeProperties(FrameworkElement element, XamlControlSyntax syntax)
+    private void AddSizeProperty(string name, FrameworkElement element, XamlControlSyntax syntax)
     {
-        AddNumberProperty("Width", syntax.Width, value =>
+        AddNumberSizeProperty(name, syntax.Width, value =>
         {
             OnPropertyChanged(() =>
             {
-                syntax.Width = value;
-                element.Width = value;
-            });
-        });
+                switch (name)
+                {
+                    case "Width":
+                        syntax.Width = value;
+                        element.Width = value;
+                        break;
 
-        AddNumberProperty("Height", syntax.Height, value =>
-        {
-            OnPropertyChanged(() =>
-            {
-                syntax.Height = value;
-                element.Height = value;
+                    case "Height":
+                        syntax.Height = value;
+                        element.Height = value;
+                        break;
+                }
             });
         });
     }
@@ -96,6 +149,20 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
 
                 if (element is TextBlock text)
                     text.Foreground = CreateBrush(value);
+            });
+        });
+    }
+
+    private void AddForegroundProperty(FrameworkElement element, XamlContentTextSyntax syntax)
+    {
+        AddColorProperty("Foreground", syntax.Foreground, value =>
+        {
+            OnPropertyChanged(() =>
+            {
+                syntax.Foreground = value;
+
+                if (element is ContentControl contentControl)
+                    contentControl.Foreground = CreateBrush(value);
             });
         });
     }
@@ -134,25 +201,32 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
 
     private static SolidColorBrush CreateBrush(Color value) => new(ColorHelper.FromArgb(value.A, value.R, value.G, value.B));
 
-    private void AddAlignmentProperties(FrameworkElement element, XamlControlSyntax syntax)
+    private void AddAlignmentProperty(string name, FrameworkElement element, XamlControlSyntax syntax)
     {
-        AddAlignmentProperty("Vertical Alignment", syntax.VerticalAlignment, value =>
+        switch (name)
         {
-            OnPropertyChanged(() =>
-            {
-                syntax.VerticalAlignment = value;
-                element.VerticalAlignment = (VerticalAlignment)value;
-            });
-        });
+            case "VerticalAlignment":
+                AddAlignmentProperty("Vertical Alignment", syntax.VerticalAlignment, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        syntax.VerticalAlignment = value;
+                        element.VerticalAlignment = (VerticalAlignment)value;
+                    });
+                });
+                break;
 
-        AddAlignmentProperty("Horizontal Alignment", syntax.HorizontalAlignment, value =>
-        {
-            OnPropertyChanged(() =>
-            {
-                syntax.HorizontalAlignment = value;
-                element.HorizontalAlignment = (HorizontalAlignment)value;
-            });
-        });
+            case "HorizontalAlignment":
+                AddAlignmentProperty("Horizontal Alignment", syntax.HorizontalAlignment, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        syntax.HorizontalAlignment = value;
+                        element.HorizontalAlignment = (HorizontalAlignment)value;
+                    });
+                });
+                break;
+        }
     }
 
     private void AddStringProperty(string name, string? content, Action<string> onChanged)
@@ -235,9 +309,38 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
             FontSize = 13
         });
 
+        var container = new Grid();
+
+        var editor = new NumberBox
+        {
+            Value = double.IsNaN(value) ? 0 : value,
+            Minimum = 0,
+            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
+            IsEnabled = !double.IsNaN(value),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        editor.ValueChanged += (_, args) =>
+        {
+            onChanged(args.NewValue);
+        };
+
+        container.Children.Add(editor);
+
+        propsContainer.Children.Add(container);
+    }
+
+    private void AddNumberSizeProperty(string name, double value, Action<double> onChanged)
+    {
+        propsContainer.Children.Add(new TextBlock
+        {
+            Text = name,
+            FontSize = 13
+        });
+
         var container = new Grid() { ColumnSpacing = 10 };
         container.ColumnDefinitions.Add(new() { Width = new(50) });
-        container.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        container.ColumnDefinitions.Add(new() { Width = new(1, Microsoft.UI.Xaml.GridUnitType.Star) });
 
         var autoToggle = new ToggleSwitch
         {

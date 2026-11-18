@@ -35,10 +35,6 @@ public sealed class XamlCodeGenerator
                 WriteElement(writer, element);
                 break;
 
-            case XamlPropertySyntax property:
-                WriteProperty(writer, property);
-                break;
-
             default:
                 throw new NotSupportedException($"Unsupported XAML syntax node: {node.GetType().Name}");
         }
@@ -46,20 +42,7 @@ public sealed class XamlCodeGenerator
 
     private static void WriteElement(XmlWriter writer, XamlElementSyntax element)
     {
-        string? defaultNamespace = element.Namespaces.FirstOrDefault(ns => string.IsNullOrEmpty(ns.Prefix))?.NamespaceUri;
-
-        if (defaultNamespace is null)
-            writer.WriteStartElement(element.Name);
-        else
-            writer.WriteStartElement(element.Name, defaultNamespace);
-
-        foreach (var ns in element.Namespaces)
-        {
-            if (string.IsNullOrEmpty(ns.Prefix))
-                continue;
-
-            writer.WriteAttributeString("xmlns", ns.Prefix, "http://www.w3.org/2000/xmlns/", ns.NamespaceUri);
-        }
+        writer.WriteStartElement(element.Name);
 
         WriteGeneratedAttributes(writer, element);
 
@@ -85,15 +68,5 @@ public sealed class XamlCodeGenerator
     {
         if (!GeneratedXamlControlRegistry.WriteAttributes(writer, element))
             throw new NotSupportedException($"No metadata registered for {element.GetType().Name}");
-    }
-
-    private static void WriteProperty(XmlWriter writer, XamlPropertySyntax property)
-    {
-        writer.WriteStartElement(property.PropertyName);
-
-        foreach (var child in property.Children)
-            WriteNode(writer, child);
-
-        writer.WriteEndElement();
     }
 }

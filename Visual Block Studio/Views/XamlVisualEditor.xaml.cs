@@ -29,6 +29,7 @@ public sealed partial class XamlVisualEditor : Page
     private Recent _recent = null!;
     private readonly RecentsService _recents;
     private XamlEditorMode _mode = XamlEditorMode.Edit;
+    private bool _isMicaOn = false;
 
     public XamlEditorMode Mode
     {
@@ -347,7 +348,7 @@ public sealed partial class XamlVisualEditor : Page
         if (_document.RootSyntax is not { } rootSyntax)
             return;
 
-        _preview.Show((XamlControlSyntax)rootSyntax);
+        _preview.Show((XamlControlSyntax)rootSyntax, _isMicaOn);
     }
 
     private void GenerateXaml_Click(object sender, RoutedEventArgs e)
@@ -423,5 +424,10 @@ public sealed partial class XamlVisualEditor : Page
     private void GenerateXaml_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         GenerateAndCopyXaml();
+    }
+
+    private void MicaToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        _isMicaOn = MicaToggle.IsOn;
     }
 }

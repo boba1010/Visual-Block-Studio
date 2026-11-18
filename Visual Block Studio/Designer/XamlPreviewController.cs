@@ -6,7 +6,7 @@ public sealed class XamlPreviewController
 {
     private Window? _previewWindow;
 
-    public void Show(XamlControlSyntax rootSyntax)
+    public void Show(XamlControlSyntax rootSyntax, bool enableMica)
     {
         Close();
 
@@ -17,7 +17,8 @@ public sealed class XamlPreviewController
 
         _previewWindow = new Window
         {
-            Content = element
+            Content = element,
+            SystemBackdrop = enableMica ? new MicaBackdrop() : null
         };
 
         _previewWindow.Activate();

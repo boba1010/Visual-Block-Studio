@@ -69,6 +69,7 @@ public static class XamlFactory
             Background = new SolidColorBrush(ColorHelper.FromArgb(bgc.A, bgc.R, bgc.G, bgc.B)),
             HorizontalAlignment = (HorizontalAlignment)syntax.HorizontalAlignment,
             VerticalAlignment = (VerticalAlignment)syntax.VerticalAlignment,
+            FontSize = syntax.FontSize,
         };
 
         if (syntax.Content is XamlElementSyntax element)

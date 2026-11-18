@@ -68,11 +68,7 @@
             <TabView.TabItemTemplate>
                 <DataTemplate x:DataType="viewmodels:TabViewModel">
                     <TabViewItem IsTabStop="False" Header="{x:Bind TabHeader, Mode=OneWay}">
-                        <TabViewItem.Content>
-                            <Grid>
-                                <Frame IsTabStop="False" Loaded="TabFrame_Loaded" DataContext="{x:Bind}" />
-                            </Grid>
-                        </TabViewItem.Content>
+                        <Frame IsTabStop="False" Loaded="TabFrame_Loaded" DataContext="{x:Bind}" />
                     </TabViewItem>
                 </DataTemplate>
             </TabView.TabItemTemplate>
