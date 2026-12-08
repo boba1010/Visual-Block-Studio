@@ -1,23 +1,25 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
-    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
-    <RootNamespace>Visual_Block_Studio</RootNamespace>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Platforms>x86;x64;ARM64</Platforms>
-    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
-    <PublishProfile>win-$(Platform).pubxml</PublishProfile>
-    <UseWinUI>true</UseWinUI>
-    <WinUISDKReferences>false</WinUISDKReferences>
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+        <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+        <RootNamespace>Visual_Block_Studio</RootNamespace>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+		
+        <Platforms>x86;x64;ARM64</Platforms>
+        <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
+		<PublishProfile Condition="Exists('Properties\PublishProfiles\win-$(Platform).pubxml')">win-$(Platform).pubxml</PublishProfile>
+        
+		<UseWinUI>true</UseWinUI>
+        <WinUISDKReferences>false</WinUISDKReferences>
 
-	<PublishAot>true</PublishAot>
-	<SelfContained>true</SelfContained>
-	<EnableMsixTooling>true</EnableMsixTooling>
-	<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <PublishAot>true</PublishAot>
+        <EnableMsixTooling>true</EnableMsixTooling>
+		<OptimizationPreference>Size</OptimizationPreference>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
   <ItemGroup>
     <None Remove="Views\Controls\Badge.xaml" />
     <None Remove="Views\Controls\CreateFileDialog.xaml" />
@@ -49,16 +51,16 @@
     <ProjectCapability Include="Msix" />
   </ItemGroup>
   <ItemGroup>
-	<PackageReference Include="Microsoft.Build.Framework" Version="17.11.48">
+	<PackageReference Include="Microsoft.Build.Framework" Version="18.12.2">
 		<ExcludeAssets>runtime</ExcludeAssets>
 		<PrivateAssets>all</PrivateAssets>
+		<IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 	</PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
-    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2705" />
-	<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+	<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
   </ItemGroup>
   <ItemGroup>
     <Page Update="Windows\StartWorkspaceWindow.xaml">
@@ -99,19 +101,26 @@
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
   </PropertyGroup>
 
-  <!-- Publish Properties -->
-  <PropertyGroup>
-    <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
-    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
-    <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
-    <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
-    <PackageCertificateThumbprint>7D53119B18576544AE0DB866D8254F0B0CC8B710</PackageCertificateThumbprint>
-    <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
-    <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
-    <GenerateTestArtifacts>False</GenerateTestArtifacts>
-    <AppxBundle>Never</AppxBundle>
-    <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
-  </PropertyGroup>
+    <!-- Publish Properties -->
+    <PropertyGroup>
+        <PublishReadyToRun>False</PublishReadyToRun>
+        <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
+        <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
+		<DebugType Condition="'$(Configuration)' == 'Release'">None</DebugType>
+        <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
+        <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
+        <PackageCertificateThumbprint>7D53119B18576544AE0DB866D8254F0B0CC8B710</PackageCertificateThumbprint>
+        <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
+        <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
+        <GenerateTestArtifacts>False</GenerateTestArtifacts>
+        <AppxBundle>Never</AppxBundle>
+        <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+        <AppxSymbolPackageEnabled>False</AppxSymbolPackageEnabled>
+    </PropertyGroup>
+
+	<Target Name="StripJitFilesFromAotMsix" BeforeTargets="_GenerateAppxPackageRecipe">
+		<ItemGroup>
+			<AppxPackagePayload Remove="@(AppxPackagePayload)" Condition="('%(Extension)' == '.dll' or '%(Extension)' == '.pdb' or '%(Extension)' == '.json')&#xD;&#xA;                               and '%(Filename)' != 'Microsoft.Graphics.Canvas'&#xD;&#xA;                               and '%(Filename)' != 'Microsoft.Web.WebView2.Core'&#xD;&#xA;                               and '%(Filename)' != 'lib_lightgbm'&#xD;&#xA;                               and '%(Filename)' != 'WebView2Loader'" />
+		</ItemGroup>
+	</Target>
 </Project>
