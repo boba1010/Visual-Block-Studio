@@ -11,11 +11,13 @@ namespace XamlBlocksCompiler.SourceGeneration;
 public sealed class XamlMetadataGenerator : IIncrementalGenerator
 {
     private const string AttributeName = "XamlBlocksCompiler.Syntax.XamlControlAttribute";
-
     private const string ContentSyntaxName = "XamlBlocksCompiler.Syntax.Controls.XamlContentSyntax";
-
+    private const string ColorTypeName = "XamlBlocksCompiler.Models.Color";
+    private const string AlignmentTypeName = "XamlBlocksCompiler.Models.Alignment";
+    private const string GridLengthTypeName = "XamlBlocksCompiler.Syntax.Controls.GridLength";
     private static readonly HashSet<string> ExcludedProperties =
     [
+        with(StringComparer.Ordinal),
         "Namespaces",
         "Attributes",
         "Name",
@@ -23,32 +25,41 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
         "Parent"
     ];
 
+    // ------------------------------------------------------------
+    // Initialization
+    // ------------------------------------------------------------
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var controls = context.SyntaxProvider.ForAttributeWithMetadataName(
+        var controls = context.SyntaxProvider
+            .ForAttributeWithMetadataName(
                 AttributeName,
                 static (node, _) => node is TypeDeclarationSyntax,
                 static (ctx, _) => (INamedTypeSymbol)ctx.TargetSymbol)
             .Where(static type => IsSupportedControl(type));
 
-        context.RegisterSourceOutput(controls, static (spc, type) =>
-        {
-            var properties = GetProperties(type)
-                .Where(IsReadableProperty)
-                .Where(static property => !ExcludedProperties.Contains(property.Name))
-                .ToArray();
+        context.RegisterSourceOutput(
+            controls,
+            static (spc, type) =>
+            {
+                var properties = GetProperties(type)
+                    .Where(IsReadableProperty)
+                    .Where(static property => !ExcludedProperties.Contains(property.Name))
+                    .ToArray();
 
-            string source = GenerateMetadata(type, properties);
+                string source = GenerateMetadata(type, properties);
 
-            spc.AddSource(GetHintName(type), SourceText.From(source, Encoding.UTF8));
-        });
+                spc.AddSource(GetHintName(type), SourceText.From(source, Encoding.UTF8));
+            });
 
-        context.RegisterSourceOutput(controls.Collect(), static (spc, types) =>
-        {
-            string source = GenerateRegistry(types);
+        context.RegisterSourceOutput(
+            controls.Collect(),
+            static (spc, types) =>
+            {
+                string source = GenerateRegistry(types);
 
-            spc.AddSource("XamlControlRegistry.g.cs", SourceText.From(source, Encoding.UTF8));
-        });
+                spc.AddSource("XamlControlRegistry.g.cs", SourceText.From(source, Encoding.UTF8));
+            });
     }
 
     // ------------------------------------------------------------
@@ -69,9 +80,10 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
     {
         return type.InstanceConstructors.Any(static constructor =>
             constructor.Parameters.Length == 0 &&
-            (constructor.DeclaredAccessibility == Accessibility.Public ||
-             constructor.DeclaredAccessibility == Accessibility.Internal ||
-             constructor.DeclaredAccessibility == Accessibility.ProtectedOrInternal));
+            constructor.DeclaredAccessibility is
+                Accessibility.Public or
+                Accessibility.Internal or
+                Accessibility.ProtectedOrInternal);
     }
 
     private static bool IsReadableProperty(IPropertySymbol property)
@@ -82,11 +94,18 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
             && property.GetMethod?.DeclaredAccessibility == Accessibility.Public;
     }
 
+    private static bool IsWritableProperty(IPropertySymbol property)
+    {
+        return property.SetMethod?.DeclaredAccessibility ==
+               Accessibility.Public;
+    }
+
     private static string GetHintName(INamedTypeSymbol type)
     {
-        string fullName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        string fullName = type.ToDisplayString(
+            SymbolDisplayFormat.FullyQualifiedFormat);
 
-        string safeName = new(fullName.Select(static c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+        string safeName = new([.. fullName.Select(static c => char.IsLetterOrDigit(c) ? c : '_')]);
 
         return $"{safeName}.XamlMetadata.g.cs";
     }
@@ -100,7 +119,13 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
 
     private static string GetTypeName(ITypeSymbol type)
     {
-        return type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        return type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)
+            .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+    }
+
+    private static string GetQualifiedTypeName(ITypeSymbol type)
+    {
+        return type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
     }
 
     // ------------------------------------------------------------
@@ -109,7 +134,7 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
 
     private static IEnumerable<IPropertySymbol> GetProperties(INamedTypeSymbol type)
     {
-        var seen = new HashSet<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
 
         for (var current = type; current is not null; current = current.BaseType)
         {
@@ -121,9 +146,319 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
         }
     }
 
-    private static bool IsWritableProperty(IPropertySymbol property)
+    // ------------------------------------------------------------
+    // Type identification
+    // ------------------------------------------------------------
+
+    private static ITypeSymbol GetUnderlyingType(ITypeSymbol type)
     {
-        return property.SetMethod?.DeclaredAccessibility == Accessibility.Public;
+        if (type is INamedTypeSymbol
+            {
+                OriginalDefinition.SpecialType: SpecialType.System_Nullable_T
+            } nullable)
+        {
+            return nullable.TypeArguments[0];
+        }
+
+        return type;
+    }
+
+    private static bool IsNullable(ITypeSymbol type)
+    {
+        return type is INamedTypeSymbol
+        {
+            OriginalDefinition.SpecialType: SpecialType.System_Nullable_T
+        };
+    }
+
+    private static bool IsType(ITypeSymbol type, SpecialType specialType)
+    {
+        return GetUnderlyingType(type).SpecialType == specialType;
+    }
+
+    private static bool IsNamedType(ITypeSymbol type, string metadataName)
+    {
+        return GetQualifiedTypeName(type) == metadataName;
+    }
+
+    private static bool IsColor(ITypeSymbol type)
+    {
+        return IsNamedType(type, ColorTypeName);
+    }
+
+    private static bool IsAlignment(ITypeSymbol type)
+    {
+        return IsNamedType(type, AlignmentTypeName);
+    }
+
+    private static bool IsNumericType(ITypeSymbol type)
+    {
+        return GetUnderlyingType(type).SpecialType is
+            SpecialType.System_Double or
+            SpecialType.System_Single or
+            SpecialType.System_Int32 or
+            SpecialType.System_Int64 or
+            SpecialType.System_Int16 or
+            SpecialType.System_Byte or
+            SpecialType.System_Decimal;
+    }
+
+    // ------------------------------------------------------------
+    // GridLength support
+    // ------------------------------------------------------------
+
+    private static bool IsGridLengthList(IPropertySymbol property)
+    {
+        return property.Type is INamedTypeSymbol named
+            && named.OriginalDefinition.SpecialType ==
+               SpecialType.None
+            && GetQualifiedTypeName(named.OriginalDefinition) ==
+               "System.Collections.Generic.List<T>"
+            && named.TypeArguments.Length == 1
+            && IsNamedType(named.TypeArguments[0], GridLengthTypeName);
+    }
+
+    // ------------------------------------------------------------
+    // Serialization support
+    // ------------------------------------------------------------
+
+    private static bool CanSerializeProperty(IPropertySymbol property)
+    {
+        if (IsGridLengthList(property))
+            return true;
+
+        ITypeSymbol type = GetUnderlyingType(property.Type);
+
+        return IsType(type, SpecialType.System_String)
+            || IsNumericType(type)
+            || IsType(type, SpecialType.System_Boolean)
+            || IsColor(type)
+            || IsAlignment(type);
+    }
+
+    private static string GenerateValueExpression(IPropertySymbol property)
+    {
+        string identifier = EscapeIdentifier(property.Name);
+        string value = $"control.{identifier}";
+
+        if (IsColor(property.Type))
+            return $"{value}.ToHex()";
+
+        if (IsAlignment(property.Type))
+        {
+            string propertyName = property.Name;
+
+            if (propertyName == "VerticalAlignment")
+            {
+                return $$"""
+                ({{value}}.ToString() switch
+                {
+                    "Center" => "Center",
+                    "Start" => "Top",
+                    "End" => "Bottom",
+                    "Stretch" => "Stretch",
+                    _ => throw new global::System.ArgumentOutOfRangeException()
+                })
+                """;
+            }
+
+            if (propertyName == "HorizontalAlignment")
+            {
+                return $$"""
+                ({{value}}.ToString() switch
+                {
+                    "Center" => "Center",
+                    "Start" => "Left",
+                    "End" => "Right",
+                    "Stretch" => "Stretch",
+                    _ => throw new global::System.ArgumentOutOfRangeException()
+                })
+                """;
+            }
+        }
+
+        return $"global::System.Convert.ToString({value}, global::System.Globalization.CultureInfo.InvariantCulture)";
+    }
+
+    private static string GenerateAttributeWriter(IPropertySymbol property)
+    {
+        string propertyName = SymbolDisplay.FormatLiteral(property.Name, quote: true);
+
+        string identifier = EscapeIdentifier(property.Name);
+
+        if (IsGridLengthList(property))
+        {
+            return $$"""
+            if (control.{{identifier}}.Count > 0)
+            {
+                writer.WriteAttributeString({{propertyName}}, string.Join(", ", control.{{identifier}}));
+            }
+            """;
+        }
+
+        string valueExpression = GenerateValueExpression(property);
+
+        if (IsNumericType(property.Type))
+        {
+            return $$"""
+            {
+                var value = {{valueExpression}};
+
+                if (value is not null &&
+                    global::System.Double.TryParse(
+                        value,
+                        global::System.Globalization.NumberStyles.Float,
+                        global::System.Globalization.CultureInfo.InvariantCulture,
+                        out var number) &&
+                    !global::System.Double.IsNaN(number) &&
+                    !global::System.Double.IsInfinity(number))
+                {
+                    writer.WriteAttributeString({{propertyName}}, value);
+                }
+            }
+            """;
+        }
+
+        return $$"""
+        writer.WriteAttributeString({{propertyName}}, {{valueExpression}});
+        """;
+    }
+
+    // ------------------------------------------------------------
+    // Deserialization support
+    // ------------------------------------------------------------
+
+    private static bool CanDeserializeProperty(IPropertySymbol property)
+    {
+        return IsWritableProperty(property) && CanSerializeProperty(property);
+    }
+
+    private static string GenerateNumericAssignment(IPropertySymbol property, string identifier)
+    {
+        ITypeSymbol type = GetUnderlyingType(property.Type);
+
+        string parser = type.SpecialType switch
+        {
+            SpecialType.System_Double => "double.Parse",
+            SpecialType.System_Single => "float.Parse",
+            SpecialType.System_Int32 => "int.Parse",
+            SpecialType.System_Int64 => "long.Parse",
+            SpecialType.System_Int16 => "short.Parse",
+            SpecialType.System_Byte => "byte.Parse",
+            SpecialType.System_Decimal => "decimal.Parse",
+            _ => throw new InvalidOperationException($"Unsupported numeric type: {type}")
+        };
+
+        string expression = $$"""
+        {{parser}}(value, global::System.Globalization.CultureInfo.InvariantCulture)
+        """;
+
+        if (IsNullable(property.Type))
+        {
+            return $$"""
+            control.{{identifier}} = string.IsNullOrEmpty(value) ? null : {{expression}};
+            """;
+        }
+
+        return $"control.{identifier} = {expression};";
+    }
+
+    private static string? GenerateAttributeReader(IPropertySymbol property)
+    {
+        string name = SymbolDisplay.FormatLiteral(property.Name, quote: true);
+
+        string identifier = EscapeIdentifier(property.Name);
+
+        if (IsGridLengthList(property))
+        {
+            return $$"""
+            case {{name}}:
+            {
+                control.{{identifier}}.Clear();
+
+                foreach (var rawPart in value.Split(
+                    ',',
+                    global::System.StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var part = rawPart.Trim();
+
+                    if (part.Length > 0)
+                    {
+                        control.{{identifier}}.Add(
+                            global::XamlBlocksCompiler.Syntax.Controls.GridLength.Parse(part));
+                    }
+                }
+
+                return true;
+            }
+            """;
+        }
+
+        string assignment;
+
+        if (IsType(property.Type, SpecialType.System_String))
+        {
+            assignment = $"control.{identifier} = value;";
+        }
+        else if (IsNumericType(property.Type))
+        {
+            assignment = GenerateNumericAssignment(property, identifier);
+        }
+        else if (IsType(property.Type, SpecialType.System_Boolean))
+        {
+            assignment = IsNullable(property.Type)
+                ? $"control.{identifier} = string.IsNullOrEmpty(value) ? null : bool.Parse(value);"
+                : $"control.{identifier} = bool.Parse(value);";
+        }
+        else if (IsColor(property.Type))
+        {
+            assignment = $"control.{identifier} = global::XamlBlocksCompiler.Models.Color.FromHex(value);";
+        }
+        else if (IsAlignment(property.Type))
+        {
+            string alignment = property.Name switch
+            {
+                "VerticalAlignment" => """
+                value switch
+                {
+                    "Center" => global::XamlBlocksCompiler.Models.Alignment.Center,
+                    "Top" => global::XamlBlocksCompiler.Models.Alignment.Start,
+                    "Bottom" => global::XamlBlocksCompiler.Models.Alignment.End,
+                    "Stretch" => global::XamlBlocksCompiler.Models.Alignment.Stretch,
+                    _ => throw new global::System.FormatException(
+                        $"Invalid VerticalAlignment: {value}")
+                }
+                """,
+
+                "HorizontalAlignment" => """
+                value switch
+                {
+                    "Center" => global::XamlBlocksCompiler.Models.Alignment.Center,
+                    "Left" => global::XamlBlocksCompiler.Models.Alignment.Start,
+                    "Right" => global::XamlBlocksCompiler.Models.Alignment.End,
+                    "Stretch" => global::XamlBlocksCompiler.Models.Alignment.Stretch,
+                    _ => throw new global::System.FormatException(
+                        $"Invalid HorizontalAlignment: {value}")
+                }
+                """,
+
+                _ => throw new InvalidOperationException($"Unsupported Alignment property: {property.Name}")
+            };
+
+            assignment = $"control.{identifier} = {alignment};";
+        }
+        else
+        {
+            return null;
+        }
+
+        return $$"""
+        case {{name}}:
+        {
+            {{assignment}}
+            return true;
+        }
+        """;
     }
 
     // ------------------------------------------------------------
@@ -143,7 +478,23 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
 
     private static IPropertySymbol? GetContentProperty(INamedTypeSymbol type)
     {
-        return GetProperties(type).FirstOrDefault(static property => property.Name == "Content");
+        return GetProperties(type)
+            .FirstOrDefault(static property => property.Name == "Content");
+    }
+
+    private static string GenerateContentReader(INamedTypeSymbol type, IPropertySymbol contentProperty)
+    {
+        string typeName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+
+        string propertyName = EscapeIdentifier(contentProperty.Name);
+
+        return $$"""
+        public static bool ReadContent({{typeName}} control, object? content)
+        {
+            control.{{propertyName}} = content;
+            return true;
+        }
+        """;
     }
 
     // ------------------------------------------------------------
@@ -175,222 +526,6 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
     }
 
     // ------------------------------------------------------------
-    // Value serialization
-    // ------------------------------------------------------------
-
-    private static string GenerateValueExpression(IPropertySymbol property)
-    {
-        string propertyName = EscapeIdentifier(property.Name);
-        string value = $"control.{propertyName}";
-        string typeName = GetTypeName(property.Type);
-
-        return typeName switch
-        {
-            "global::XamlBlocksCompiler.Models.Color" => $"{value}.ToHex()",
-
-            "global::XamlBlocksCompiler.Models.Alignment"
-                when property.Name == "VerticalAlignment" =>
-                $$"""
-                ({{value}}.ToString() switch
-                {
-                    "Center" => "Center",
-                    "Start" => "Top",
-                    "End" => "Bottom",
-                    "Stretch" => "Stretch",
-                    _ => throw new global::System.ArgumentOutOfRangeException()
-                })
-                """,
-
-            "global::XamlBlocksCompiler.Models.Alignment"
-                when property.Name == "HorizontalAlignment" =>
-                $$"""
-                ({{value}}.ToString() switch
-                {
-                    "Center" => "Center",
-                    "Start" => "Left",
-                    "End" => "Right",
-                    "Stretch" => "Stretch",
-                    _ => throw new global::System.ArgumentOutOfRangeException()
-                })
-                """,
-
-            _ => $"global::System.Convert.ToString({value}, global::System.Globalization.CultureInfo.InvariantCulture)"
-        };
-    }
-
-    private static bool IsNumericType(ITypeSymbol type)
-    {
-        if (type is INamedTypeSymbol nullable && nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
-            type = nullable.TypeArguments[0];
-
-        return type.SpecialType is
-            SpecialType.System_Double or
-            SpecialType.System_Single or
-            SpecialType.System_Int32 or
-            SpecialType.System_Int64 or
-            SpecialType.System_Int16 or
-            SpecialType.System_Byte or
-            SpecialType.System_Decimal;
-    }
-
-    private static string GenerateAttributeWriter(IPropertySymbol property)
-    {
-        string propertyName = SymbolDisplay.FormatLiteral(property.Name, quote: true);
-
-        string valueExpression = GenerateValueExpression(property);
-
-        if (IsGridLengthList(property))
-        {
-            string identifier = EscapeIdentifier(property.Name);
-            return $$"""
-            if (control.{{identifier}}.Count > 0)
-                writer.WriteAttributeString({{propertyName}}, string.Join(", ", control.{{identifier}}));
-            """;
-        }
-
-
-        if (IsNumericType(property.Type))
-        {
-            return $$"""
-            {
-                var value = {{valueExpression}};
-
-                if (value is not null &&
-                    global::System.Double.TryParse(
-                        value,
-                        global::System.Globalization.NumberStyles.Float,
-                        global::System.Globalization.CultureInfo.InvariantCulture,
-                        out var number) &&
-                    !global::System.Double.IsNaN(number) &&
-                    !global::System.Double.IsInfinity(number))
-                {
-                    writer.WriteAttributeString({{propertyName}}, value);
-                }
-            }
-            """;
-        }
-
-        return $"writer.WriteAttributeString({propertyName}, {valueExpression});";
-    }
-
-    // ------------------------------------------------------------
-    // Attribute deserialization
-    // ------------------------------------------------------------
-
-    private static string? GenerateAttributeReader(IPropertySymbol property)
-    {
-        string name = SymbolDisplay.FormatLiteral(property.Name, true);
-        string identifier = EscapeIdentifier(property.Name);
-        string type = GetTypeName(property.Type);
-
-        if (IsGridLengthList(property))
-        {
-            return $$"""
-            case {{name}}:
-            {
-                control.{{identifier}}.Clear();
-                foreach (var rawPart in value.Split(',', global::System.StringSplitOptions.RemoveEmptyEntries))
-                {
-                    var part = rawPart.Trim();
-                    if (part.Length > 0)
-                        control.{{identifier}}.Add(global::XamlBlocksCompiler.Syntax.Controls.GridLength.Parse(part));
-                }
-                return true;
-            }
-            """;
-        }
-
-        string? assignment = type switch
-        {
-            "global::System.String" => $"control.{identifier} = value;",
-
-            "global::XamlBlocksCompiler.Models.Alignment"
-                when property.Name == "VerticalAlignment" =>
-                """
-                control.VerticalAlignment = value switch
-                {
-                    "Center" => global::XamlBlocksCompiler.Models.Alignment.Center,
-                    "Top" => global::XamlBlocksCompiler.Models.Alignment.Start,
-                    "Bottom" => global::XamlBlocksCompiler.Models.Alignment.End,
-                    "Stretch" => global::XamlBlocksCompiler.Models.Alignment.Stretch,
-                    _ => throw new global::System.FormatException(
-                        $"Invalid VerticalAlignment: {value}")
-                };
-                """,
-
-            "global::XamlBlocksCompiler.Models.Alignment"
-                when property.Name == "HorizontalAlignment" =>
-                """
-                control.HorizontalAlignment = value switch
-                {
-                    "Center" => global::XamlBlocksCompiler.Models.Alignment.Center,
-                    "Left" => global::XamlBlocksCompiler.Models.Alignment.Start,
-                    "Right" => global::XamlBlocksCompiler.Models.Alignment.End,
-                    "Stretch" => global::XamlBlocksCompiler.Models.Alignment.Stretch,
-                    _ => throw new global::System.FormatException(
-                        $"Invalid HorizontalAlignment: {value}")
-                };
-                """,
-
-            "global::XamlBlocksCompiler.Models.Color" =>
-                $"control.{identifier} = global::XamlBlocksCompiler.Models.Color.FromHex(value);",
-
-            _ when property.Type.SpecialType == SpecialType.System_Double =>
-                $"control.{identifier} = double.Parse(value, global::System.Globalization.CultureInfo.InvariantCulture);",
-
-            _ when property.Type.SpecialType == SpecialType.System_Single =>
-                $"control.{identifier} = float.Parse(value, global::System.Globalization.CultureInfo.InvariantCulture);",
-
-            _ when property.Type.SpecialType == SpecialType.System_Int32 =>
-                $"control.{identifier} = int.Parse(value, global::System.Globalization.CultureInfo.InvariantCulture);",
-
-            _ when property.Type.SpecialType == SpecialType.System_Int64 =>
-                $"control.{identifier} = long.Parse(value, global::System.Globalization.CultureInfo.InvariantCulture);",
-
-            _ when property.Type.SpecialType == SpecialType.System_Boolean => $"control.{identifier} = bool.Parse(value);",
-
-            _ => null
-        };
-
-        if (assignment is null)
-            return null;
-
-        return $$"""
-        case {{name}}:
-            {{assignment}}
-            return true;
-        """;
-    }
-
-    private static bool IsGridLengthList(IPropertySymbol property)
-    {
-        return property.Type is INamedTypeSymbol named &&
-               named.OriginalDefinition.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == "global::System.Collections.Generic.List<T>" &&
-               named.TypeArguments.Length == 1 &&
-               GetTypeName(named.TypeArguments[0]) == "global::XamlBlocksCompiler.Syntax.Controls.GridLength";
-    }
-
-
-    // ------------------------------------------------------------
-    // Content deserialization
-    // ------------------------------------------------------------
-
-    private static string GenerateContentReader(INamedTypeSymbol type, IPropertySymbol contentProperty)
-    {
-        string typeName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-
-        string propertyName = EscapeIdentifier(contentProperty.Name);
-
-        return $$"""
-            public static bool ReadContent({{typeName}} control, object? content)
-            {
-                control.{{propertyName}} = content;
-                return true;
-            }
-            """;
-    }
-
-    // ------------------------------------------------------------
     // Metadata generation
     // ------------------------------------------------------------
 
@@ -402,21 +537,31 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
 
         string typeName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
-        // Content remains discoverable in PropertyNames.
-        string propertyNames = string.Join(",\n        ", properties.Select(property => SymbolDisplay.FormatLiteral(property.Name, true)));
+        string propertyNames = string.Join(
+            ",\n        ",
+            properties.Select(property => SymbolDisplay.FormatLiteral(property.Name, true)));
 
-        // Content is not an XML attribute.
-        var attributeProperties = properties.Where(static property => property.Name != "Content").ToArray();
-
-        string attributeWriters = string.Join("\n        ", attributeProperties.Select(GenerateAttributeWriter));
-
-        var writableProperties = attributeProperties
-            .Where(p => IsWritableProperty(p) || IsGridLengthList(p))
-            .Select(GenerateAttributeReader)
-            .Where(static reader => reader is not null)
+        var attributeProperties = properties
+            .Where(static property => property.Name != "Content")
             .ToArray();
 
-        string attributeReaders = string.Join("\n", writableProperties);
+        // Only serialize properties with supported value representations.
+        var serializableProperties = attributeProperties
+            .Where(CanSerializeProperty)
+            .ToArray();
+
+        string attributeWriters = string.Join("\n", serializableProperties.Select(GenerateAttributeWriter));
+
+        // Only generate readers for publicly writable properties.
+        var deserializableProperties = attributeProperties
+            .Where(CanDeserializeProperty)
+            .ToArray();
+
+        string attributeReaders = string.Join(
+            "\n",
+            deserializableProperties
+                .Select(GenerateAttributeReader)
+                .Where(static reader => reader is not null));
 
         string contentReader = "";
 
@@ -520,6 +665,7 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
             .Where(type =>
             {
                 var property = GetContentProperty(type);
+
                 return property is not null && IsWritableProperty(property);
             })
             .ToArray();
@@ -543,6 +689,7 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
             orderedTypes.Select(type =>
             {
                 string metadata = GetMetadataTypeName(type);
+
                 string typeName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
                 return $"{metadata}.ElementName => new {typeName}(),";
@@ -566,7 +713,9 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
                 };
             }
 
-            public static bool WriteAttributes(global::System.Xml.XmlWriter writer, global::XamlBlocksCompiler.Syntax.XamlElementSyntax element)
+            public static bool WriteAttributes(
+                global::System.Xml.XmlWriter writer,
+                global::XamlBlocksCompiler.Syntax.XamlElementSyntax element)
             {
                 switch (element)
                 {

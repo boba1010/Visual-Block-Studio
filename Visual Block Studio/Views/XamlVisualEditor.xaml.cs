@@ -16,6 +16,7 @@ namespace Visual_Block_Studio.Views;
 public enum XamlEditorMode
 {
     Edit,
+
     Interactive
 }
 
@@ -55,7 +56,7 @@ public sealed partial class XamlVisualEditor : Page
         _recents = App.Services.GetRequiredService<RecentsService>();
         _history = new(_document);
 
-        _selection.SelectionChanged += element =>
+        _selection.SelectionChanged += (element, syntax) =>
         {
             if (element is null)
             {
@@ -250,7 +251,7 @@ public sealed partial class XamlVisualEditor : Page
             panel?.Children.Add(gridSyntax);
         }
 
-        _selection.Select(grid);
+        _selection.Select(grid, gridSyntax);
 
         RegisterTree(grid, gridSyntax);
     }
@@ -302,7 +303,7 @@ public sealed partial class XamlVisualEditor : Page
             PreviewSurface.Children.Add(element);
             _document.RootSyntax = syntax;
         }
-        else if (_selection.SelectedElement is Panel panel && _document.RootSyntax is XamlPanelSyntax panelSyntax)
+        else if (_selection.SelectedElement is Panel panel && _selection.SelectedSyntax is XamlPanelSyntax panelSyntax)
         {
             panel.Children.Add(element);
             panelSyntax.Children.Add(syntax);
@@ -312,7 +313,7 @@ public sealed partial class XamlVisualEditor : Page
 
         RegisterControl(element, syntax);
 
-        _selection.Select(element);
+        _selection.Select(element, syntax);
     }
 
     private void RegisterControl(FrameworkElement element, XamlControlSyntax syntax)
@@ -338,7 +339,11 @@ public sealed partial class XamlVisualEditor : Page
         if (element is null)
             _selection.Clear();
         else
-            _selection.Select(element);
+        {
+
+            if (_document.TryGetSyntax(element, out var syntax))
+                _selection.Select(element, syntax);
+        }
 
         e.Handled = true;
     }

@@ -1,4 +1,5 @@
 ﻿using Microsoft.UI.Xaml.Shapes;
+using XamlBlocksCompiler.Syntax.Controls;
 
 namespace Visual_Block_Studio.Designer.Selection;
 
@@ -7,12 +8,14 @@ public sealed class SelectionManager(Canvas selectionOverlay, Canvas designSurfa
     private Rectangle? _selectionBorder;
 
     public FrameworkElement? SelectedElement { get; private set; }
+    public XamlControlSyntax? SelectedSyntax { get; private set; }
 
-    public event Action<FrameworkElement?>? SelectionChanged;
+    public event Action<FrameworkElement?, XamlControlSyntax?>? SelectionChanged;
 
-    public void Select(FrameworkElement element)
+    public void Select(FrameworkElement element, XamlControlSyntax syntax)
     {
         SelectedElement = element;
+        SelectedSyntax = syntax;
 
         if (_selectionBorder is null)
         {
@@ -29,7 +32,7 @@ public sealed class SelectionManager(Canvas selectionOverlay, Canvas designSurfa
 
         Update();
 
-        SelectionChanged?.Invoke(element);
+        SelectionChanged?.Invoke(element, syntax);
     }
 
     public void Clear()
@@ -38,7 +41,7 @@ public sealed class SelectionManager(Canvas selectionOverlay, Canvas designSurfa
         _selectionBorder = null;
         selectionOverlay.Children.Clear();
 
-        SelectionChanged?.Invoke(null);
+        SelectionChanged?.Invoke(null, null);
     }
 
     public void Update()

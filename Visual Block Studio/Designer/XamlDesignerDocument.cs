@@ -99,9 +99,9 @@ public sealed class XamlDesignerDocument
             RemoveSyntaxRelation(element);
     }
 
-    public bool TryGetSyntax(FrameworkElement element, out XamlControlSyntax? syntax)
+    public bool TryGetSyntax(FrameworkElement element, out XamlControlSyntax syntax)
     {
-        return _syntaxByElement.TryGetValue(element, out syntax);
+        return _syntaxByElement.TryGetValue(element, out syntax!);
     }
 
     public FrameworkElement ElementAt(int index) => _elements[index];

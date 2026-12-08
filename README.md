@@ -150,6 +150,7 @@ VBS Gen2 is currently under development.
 | `Height` | `double` | `40` |
 | `VerticalAlignment` | Alignment | `Center` |
 | `HorizontalAlignment` | Alignment | `Center` |
+| `FontSize` | `double` | `16` |
 | `Content` | Object / Text | `Button` |
 
 ### TextBlock
