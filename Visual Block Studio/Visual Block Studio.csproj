@@ -14,10 +14,13 @@
         <WinUISDKReferences>false</WinUISDKReferences>
 
         <PublishAot>true</PublishAot>
-        <EnableMsixTooling>true</EnableMsixTooling>
 		<OptimizationPreference>Size</OptimizationPreference>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-	
+
+		<WindowsPackageType>None</WindowsPackageType>
+
+		<EnableMsixTooling>true</EnableMsixTooling>
+
         <Nullable>enable</Nullable>
     </PropertyGroup>
   <ItemGroup>
@@ -107,7 +110,10 @@
         <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
         <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
 		<DebugType Condition="'$(Configuration)' == 'Release'">None</DebugType>
-        <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
+    </PropertyGroup>
+
+	<PropertyGroup Condition="'$(WindowsPackageType)' == 'MSIX'">
+		<GenerateAppInstallerFile>False</GenerateAppInstallerFile>
         <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
         <PackageCertificateThumbprint>7D53119B18576544AE0DB866D8254F0B0CC8B710</PackageCertificateThumbprint>
         <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
@@ -116,9 +122,9 @@
         <AppxBundle>Never</AppxBundle>
         <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
         <AppxSymbolPackageEnabled>False</AppxSymbolPackageEnabled>
-    </PropertyGroup>
+	</PropertyGroup>
 
-	<Target Name="StripJitFilesFromAotMsix" BeforeTargets="_GenerateAppxPackageRecipe">
+	<Target Name="StripJitFilesFromAotMsix" BeforeTargets="_GenerateAppxPackageRecipe" Condition="'$(WindowsPackageType)' == 'MSIX'">
 		<ItemGroup>
 			<AppxPackagePayload Remove="@(AppxPackagePayload)" Condition="('%(Extension)' == '.dll' or '%(Extension)' == '.pdb' or '%(Extension)' == '.json')&#xD;&#xA;                               and '%(Filename)' != 'Microsoft.Graphics.Canvas'&#xD;&#xA;                               and '%(Filename)' != 'Microsoft.Web.WebView2.Core'&#xD;&#xA;                               and '%(Filename)' != 'lib_lightgbm'&#xD;&#xA;                               and '%(Filename)' != 'WebView2Loader'" />
 		</ItemGroup>

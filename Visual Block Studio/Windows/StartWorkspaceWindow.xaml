@@ -25,7 +25,7 @@
                     <TextBlock 
                         Text="Preview" FontSize="15" 
                         VerticalAlignment="Bottom" 
-                        Foreground="{StaticResource TextFillColorSecondary}"/>
+                        Opacity=".75"/>
                 </StackPanel>
             </TitleBar.LeftHeader>
         </TitleBar>
