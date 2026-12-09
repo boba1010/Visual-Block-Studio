@@ -20,18 +20,16 @@ public sealed partial class Program
     public static void Main(string[] args)
     {
         const uint majorMinorVersion = 0x00020007;
-        const string downloadUrl = "https://ckp.eg"; // <-- Replace with your URL or Microsoft's aka.ms link
+        const string downloadUrl = "https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads";
 
         if (!Bootstrap.TryInitialize(majorMinorVersion, string.Empty, new Microsoft.Windows.ApplicationModel.DynamicDependency.PackageVersion(), Bootstrap.InitializeOptions.None, out _))
         {
-            string message = $"The Windows App Runtime is not installed on this computer.\n\nPlease go to:\n{downloadUrl}\nto download and install it.\n\nWould you like to open the download page now?";
+            string message = $"The Windows App Runtime (2.7) is not installed on this computer.\n\nPlease go to:\n{downloadUrl}\nto download and install it.\n\nWould you like to open the download page now?";
 
             int result = MessageBoxW(IntPtr.Zero, message, "Missing Windows App Runtime", MB_YESNO | MB_ICONERROR);
 
             if (result == IDYES)
-            {
                 Process.Start(new ProcessStartInfo(downloadUrl) { UseShellExecute = true });
-            }
 
             return;
         }
