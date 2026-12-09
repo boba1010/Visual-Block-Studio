@@ -211,6 +211,24 @@ Examples:
 - Properties are specified using standard XAML attribute syntax.
 - Unsupported controls and properties are not guaranteed to import correctly.
 
+## How to Install & Run
+
+Visual Block Studio Gen 2 provides three ways to run on **Windows 10 (1809+) / Windows 11**:
+
+### 1. First-Time Installer (`SFX` — Recommended)
+1. Download the **`*.exe`** executable from the [Assets](https://github.com/boba1010/Visual-Block-Studio/releases/) section in any release.
+2. Run it **once** to complete the initial setup and trust configuration—after this one-time run, you can install and update directly using the **`.msix`** packages forever.
+
+### 2. MSIX App Package (Direct Updates After First-Time Setup)
+1. Download the **`.msix`** package from [Assets](https://github.com/boba1010/Visual-Block-Studio/releases/).
+2. Double-click the **`.msix`** file to install or update cleanly via Windows App Installer. *(Requires running the `SFX` installer once on your PC first.)*
+
+### 3. Portable Archive (No Installation / USB-Ready)
+1. Download the **`*.zip`** archive from [Assets](https://github.com/boba1010/Visual-Block-Studio/releases/).
+2. Extract the folder to any directory on your PC.
+3. Run **`Visual Block Studio.exe`** directly from the extracted folder. *(If the Windows App Runtime is missing, the portable build's startup check will automatically detect it and prompt you with a direct download link.)*
+
+
 ## Philosophy
 
 VBS Gen2 isn't intended to compete with Visual Studio.
