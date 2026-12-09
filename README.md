@@ -17,7 +17,7 @@ VBS Gen2 is designed to complement existing development tools rather than replac
 - Configure control properties through the property inspector.
 - Edit layout dimensions, alignment, colors, and content.
 
-### XAML Import
+### XAML Loading
 - Load existing XAML documents.
 - Parse XAML into an internal syntax representation.
 - Reconstruct visual elements from the parsed document.
@@ -107,7 +107,7 @@ VBS Gen2 is currently under development.
 | Visual designer | Implemented |
 | Toolbox | Implemented |
 | Property inspector | Implemented |
-| XAML import | Implemented |
+| XAML Loading | Implemented |
 | Fullscreen preview | Implemented |
 | Interactive preview | Implemented |
 | XAML generation | Implemented |
