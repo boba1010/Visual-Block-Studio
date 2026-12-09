@@ -72,6 +72,16 @@ public sealed partial class XamlVisualEditor : Page
         DesignSurface.SizeChanged += (_, _) => _selection.Update();
         DesignSurface.PointerPressed += DesignSurface_PointerPressed;
 
+        Loaded += XamlVisualEditor_Loaded;
+
+        Unloaded += (s, e) =>
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(this);
+        };
+    }
+
+    private void XamlVisualEditor_Loaded(object sender, RoutedEventArgs e)
+    {
         WeakReferenceMessenger.Default.Register<SaveMessage>(this, (r, m) => SaveChangesIfExists());
 
         WeakReferenceMessenger.Default.Register<SaveAllMessage>(this, (r, m) => SaveChangesIfExists());
@@ -128,11 +138,6 @@ public sealed partial class XamlVisualEditor : Page
                 return false;
             }
         });
-
-        Unloaded += (s, e) =>
-        {
-            WeakReferenceMessenger.Default.UnregisterAll(this);
-        };
     }
 
     private void SaveChangesIfExists()
