@@ -17,7 +17,8 @@
 		<OptimizationPreference>Size</OptimizationPreference>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
-		<WindowsPackageType>None</WindowsPackageType>
+		<!-- <WindowsPackageType>None</WindowsPackageType> -->
+		<WindowsPackageType>MSIX</WindowsPackageType>
 
 		<EnableMsixTooling>true</EnableMsixTooling>
 

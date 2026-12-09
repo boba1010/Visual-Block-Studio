@@ -1,4 +1,5 @@
-﻿using Visual_Block_Studio.Services;
+﻿using Microsoft.Extensions.Logging;
+using Visual_Block_Studio.Services;
 using Visual_Block_Studio.ViewModels;
 using Visual_Block_Studio.ViewModels.Shell;
 using Visual_Block_Studio.Windows;
@@ -12,26 +13,34 @@ public partial class App : Application
 
     public static IServiceProvider Services { get; set; } = null!;
 
+    private static readonly string _logDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VisualBlockStudio");
+
+    private static readonly string _logPath = Path.Combine(_logDir, "startup.log");
+
     public App()
     {
         try
         {
             InitializeComponent();
-            File.AppendAllText("startup.log", "InitializeComponent completed\n");
+
+            Directory.CreateDirectory(_logDir);
+
+            File.AppendAllText(_logPath, "InitializeComponent completed\n");
 
             ServiceCollection services = new();
 
             ConfigureServices(services);
-            File.AppendAllText("startup.log", "ConfigureServices completed\n");
+            File.AppendAllText(_logPath, "ConfigureServices completed\n");
 
             Services = services.BuildServiceProvider();
-            File.AppendAllText("startup.log", "BuildServiceProvider completed\n");
+            File.AppendAllText(_logPath, "BuildServiceProvider completed\n");
 
             UnhandledException += App_UnhandledException;
         }
         catch (Exception ex)
         {
-            File.AppendAllText("startup.log", $"App constructor failed:\n{ex}\n");
+            File.AppendAllText(_logPath, $"App constructor failed:\n{ex}\n");
             throw;
         }
     }
@@ -55,20 +64,20 @@ public partial class App : Application
     {
         try
         {
-            File.AppendAllText("startup.log", "OnLaunched entered\n");
+            File.AppendAllText(_logPath, "OnLaunched entered\n");
 
             StartWorkspaceWindow = new StartWorkspaceWindow();
-            File.AppendAllText("startup.log", "Window constructed\n");
+            File.AppendAllText(_logPath, "Window constructed\n");
 
             StartWorkspaceWindow.Activate();
-            File.AppendAllText("startup.log", "Window activated\n");
+            File.AppendAllText(_logPath, "Window activated\n");
         }
         catch (Exception ex)
         {
-            File.AppendAllText("startup.log", $"Exception type: {ex.GetType().FullName}\n{ex}\n");
+            File.AppendAllText(_logPath, $"Exception type: {ex.GetType().FullName}\n{ex}\n");
 
             if (ex.InnerException is not null)
-                File.AppendAllText("startup.log", $"\nInner exception:\n{ex.InnerException}\n");
+                File.AppendAllText(_logPath, $"\nInner exception:\n{ex.InnerException}\n");
 
             throw;
         }
