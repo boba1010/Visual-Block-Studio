@@ -1,6 +1,8 @@
 ﻿using Microsoft.UI;
+using Visual_Block_Studio.Helpers;
 using XamlBlocksCompiler.Models;
 using XamlBlocksCompiler.Syntax.Controls;
+using Thickness = XamlBlocksCompiler.Models.Thickness;
 
 namespace Visual_Block_Studio.Designer.Properties;
 
@@ -45,11 +47,15 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
                     }
                 //case "RowDefinitions":
                 //case "ColumnDefinitions":
-                //    AddGridDefinitionsProperty(element, (XamlGridSyntax)control, prop);
+                //    AddGridDefinitionProperty(element, (XamlGridSyntax)control, prop);
                 //    break;
                 case "Width":
                 case "Height":
                     AddSizeProperty(prop, element, control);
+                    break;
+                case "Padding":
+                case "Margin":
+                    AddThicknessProperty(prop, element, control);
                     break;
                 case "VerticalAlignment":
                 case "HorizontalAlignment":
@@ -58,6 +64,8 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
             }
         }
     }
+
+    private static SolidColorBrush CreateBrush(Color value) => new(ColorHelper.FromArgb(value.A, value.R, value.G, value.B));
 
     private void AddFontSizeProperty(FrameworkElement element, XamlControlSyntax syntax)
     {
@@ -119,24 +127,71 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
 
     private void AddSizeProperty(string name, FrameworkElement element, XamlControlSyntax syntax)
     {
-        AddNumberSizeProperty(name, syntax.Width, value =>
+        switch (name)
         {
-            OnPropertyChanged(() =>
-            {
-                switch (name)
+            case "Width":
+                AddNumberSizeProperty(name, syntax.Width, value =>
                 {
-                    case "Width":
+                    OnPropertyChanged(() =>
+                    {
                         syntax.Width = value;
                         element.Width = value;
-                        break;
+                    });
+                });
+                break;
 
-                    case "Height":
+            case "Height":
+                AddNumberSizeProperty(name, syntax.Height, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
                         syntax.Height = value;
                         element.Height = value;
-                        break;
-                }
-            });
-        });
+                    });
+                });
+                break;
+        }
+    }
+
+    private void AddThicknessProperty(string name, FrameworkElement element, XamlControlSyntax syntax)
+    {
+        switch (name)
+        {
+            case "Padding":
+                AddThicknessProperty(name, syntax.Padding, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        switch (element)
+                        {
+                            case Control control:
+                                syntax.Padding = value;
+                                control.Padding = value.FromSyntaxThickness();
+                                break;
+                            case Grid grid:
+                                syntax.Padding = value;
+                                grid.Padding = value.FromSyntaxThickness();
+                                break;
+                            case TextBlock textBlock:
+                                syntax.Padding = value;
+                                textBlock.Padding = value.FromSyntaxThickness();
+                                break;
+                        }
+                    });
+                });
+                break;
+
+            case "Margin":
+                AddThicknessProperty(name, syntax.Margin, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        syntax.Margin = value;
+                        element.Margin = value.FromSyntaxThickness();
+                    });
+                });
+                break;
+        }
     }
 
     private void AddForegroundProperty(FrameworkElement element, XamlTextBlockSyntax syntax)
@@ -198,8 +253,6 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
                 break;
         }
     }
-
-    private static SolidColorBrush CreateBrush(Color value) => new(ColorHelper.FromArgb(value.A, value.R, value.G, value.B));
 
     private void AddAlignmentProperty(string name, FrameworkElement element, XamlControlSyntax syntax)
     {
@@ -374,6 +427,93 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
 
         container.Children.Add(autoToggle);
         container.Children.Add(editor);
+
+        propsContainer.Children.Add(container);
+    }
+
+    private void AddThicknessProperty(string name, Thickness value, Action<Thickness> onChanged)
+    {
+        propsContainer.Children.Add(new TextBlock
+        {
+            Text = name,
+            FontSize = 13
+        });
+
+        var container = new Grid() { ColumnSpacing = 5 };
+        container.ColumnDefinitions.Add(new() { Width = new(1, Microsoft.UI.Xaml.GridUnitType.Star) });
+        container.ColumnDefinitions.Add(new() { Width = new(1, Microsoft.UI.Xaml.GridUnitType.Star) });
+        container.ColumnDefinitions.Add(new() { Width = new(1, Microsoft.UI.Xaml.GridUnitType.Star) });
+        container.ColumnDefinitions.Add(new() { Width = new(1, Microsoft.UI.Xaml.GridUnitType.Star) });
+
+        var min = 0;
+        var SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact;
+        var alignment = VerticalAlignment.Center;
+
+        var leftField = new NumberBox
+        {
+            Value = value.Left,
+            Minimum = min,
+            SpinButtonPlacementMode = SpinButtonPlacementMode,
+            VerticalAlignment = alignment,
+            Header = "Left"
+        };
+
+        var topField = new NumberBox
+        {
+            Value = value.Top,
+            Minimum = min,
+            SpinButtonPlacementMode = SpinButtonPlacementMode,
+            VerticalAlignment = alignment,
+            Header = "Top"
+        };
+
+        var rightField = new NumberBox
+        {
+            Value = value.Right,
+            Minimum = min,
+            SpinButtonPlacementMode = SpinButtonPlacementMode,
+            VerticalAlignment = alignment,
+            Header = "Right"
+        };
+
+        var bottomField = new NumberBox
+        {
+            Value = value.Bottom,
+            Minimum = min,
+            SpinButtonPlacementMode = SpinButtonPlacementMode,
+            VerticalAlignment = alignment,
+            Header = "Bottom"
+        };
+
+        leftField.ValueChanged += (_, args) =>
+        {
+            onChanged(new(args.NewValue, topField.Value, rightField.Value, bottomField.Value));
+        };
+
+        topField.ValueChanged += (_, args) =>
+        {
+            onChanged(new(leftField.Value, args.NewValue, rightField.Value, bottomField.Value));
+        };
+
+        rightField.ValueChanged += (_, args) =>
+        {
+            onChanged(new(leftField.Value, topField.Value, args.NewValue, bottomField.Value));
+        };
+
+        bottomField.ValueChanged += (_, args) =>
+        {
+            onChanged(new(leftField.Value, topField.Value, rightField.Value, args.NewValue));
+        };
+
+        Grid.SetColumn(leftField, 0);
+        Grid.SetColumn(topField, 1);
+        Grid.SetColumn(rightField, 2);
+        Grid.SetColumn(bottomField, 3);
+
+        container.Children.Add(leftField);
+        container.Children.Add(topField);
+        container.Children.Add(rightField);
+        container.Children.Add(bottomField);
 
         propsContainer.Children.Add(container);
     }

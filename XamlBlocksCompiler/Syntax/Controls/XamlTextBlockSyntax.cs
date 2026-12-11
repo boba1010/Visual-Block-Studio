@@ -12,6 +12,8 @@ public sealed class XamlTextBlockSyntax : XamlControlSyntax
     }
 
     public string Text { get; set; } = null!;
+
     public double FontSize { get; set; } = 16;
+
     public Color Foreground { get; set; } = Color.Create(255, 255, 255, 255);
 }

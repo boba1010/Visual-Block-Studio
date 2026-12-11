@@ -130,26 +130,29 @@ VBS Gen2 is currently under development.
 
 ## Supported Properties
 
+### Global Properties
+| Property | Type | Example |
+|---|---|---|
+| `Width` | `double` | `200` |
+| `Height` | `double` | `120` |
+| `VerticalAlignment` | `Alignment` | `Center` |
+| `HorizontalAlignment` | `Alignment` | `Center` |
+| `Padding` | `Thickness` | `0, 10, 0, 10` |
+| `Margin` | `Thickness` | `0, 0, 0, 80` |
+
 ### Grid
 
 | Property | Type | Example |
 |---|---|---|
-| `Background` | Color | `#FF236EFF` |
-| `Width` | `double` | `200` |
-| `Height` | `double` | `120` |
-| `VerticalAlignment` | Alignment | `Center` |
-| `HorizontalAlignment` | Alignment | `Center` |
+| `Background` | `Color` | `#FF236EFF` |
+
 
 ### Button
 
 | Property | Type | Example |
 |---|---|---|
-| `Background` | Color | `#00000000` |
+| `Background` | `Color` | `#FF236EFF` |
 | `Foreground` | Color | `#FFFFFFFF` |
-| `Width` | `double` | `120` |
-| `Height` | `double` | `40` |
-| `VerticalAlignment` | Alignment | `Center` |
-| `HorizontalAlignment` | Alignment | `Center` |
 | `FontSize` | `double` | `16` |
 | `Content` | Object / Text | `Button` |
 
@@ -160,10 +163,6 @@ VBS Gen2 is currently under development.
 | `Text` | String | `Hello, world!` |
 | `FontSize` | `double` | `16` |
 | `Foreground` | Color | `#FFFFFFFF` |
-| `Width` | `double` | `100` |
-| `Height` | `double` | `30` |
-| `VerticalAlignment` | Alignment | `Center` |
-| `HorizontalAlignment` | Alignment | `Center` |
 
 ## Alignment Values
 
@@ -188,12 +187,19 @@ Examples:
 - `#FF000000` — Black
 - `#00000000` — Transparent
 
+## Thickness Constructors
+- `new Thickness(double unified);`
+- `new Thickness(double left, double top, double right, double bottom);`
+- `new Thickness(double vertical, double horizontal);`
+
 ## Example
 
 ```xml
 <Grid Background="#FF236EFF"
       Width="200"
       Height="120"
+      Padding="10, 10, 10, 10"
+      Margin="0, 0, 0, 0"
       VerticalAlignment="Center"
       HorizontalAlignment="Center">
 

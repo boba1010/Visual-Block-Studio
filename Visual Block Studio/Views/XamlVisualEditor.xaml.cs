@@ -157,19 +157,38 @@ public sealed partial class XamlVisualEditor : Page
         _recents.Update(_recent);
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e)
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
 
-        if (e.Parameter is Recent recent)
+        try
         {
-            _recent = recent;
-            if (string.IsNullOrEmpty(recent.FileContent))
-                return;
+            if (e.Parameter is Recent recent)
+            {
+                _recent = recent;
+                if (string.IsNullOrEmpty(recent.FileContent))
+                    return;
 
-            _document.RootSyntax = XamlParser.Parse(recent.FileContent);
-            RefreshGrid();
+                _document.RootSyntax = XamlParser.Parse(recent.FileContent);
+                RefreshGrid();
+            }
         }
+        catch (NotSupportedException ex)
+        {
+            await ShowErrorDialog(ex.Message);
+        }
+    }
+
+    private static async Task ShowErrorDialog(string error)
+    {
+        var dialog = new ContentDialog()
+        {
+            PrimaryButtonText = "OK",
+            Title = "Failed to load",
+            Content = new ScrollView() { Content = new TextBlock() { Text = error } }
+        };
+
+        await dialog.ShowAsync();
     }
 
     private void RefreshGrid()

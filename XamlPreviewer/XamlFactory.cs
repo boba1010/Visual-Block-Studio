@@ -47,6 +47,8 @@ public static class XamlFactory
             Background = new SolidColorBrush(ColorHelper.FromArgb(bgc.A, bgc.R, bgc.G, bgc.B)),
             HorizontalAlignment = (HorizontalAlignment)syntax.HorizontalAlignment,
             VerticalAlignment = (VerticalAlignment)syntax.VerticalAlignment,
+            Padding = FromSyntaxThickness(syntax.Padding),
+            Margin = FromSyntaxThickness(syntax.Margin)
         };
 
         foreach (var child in syntax.Children)
@@ -70,6 +72,8 @@ public static class XamlFactory
             HorizontalAlignment = (HorizontalAlignment)syntax.HorizontalAlignment,
             VerticalAlignment = (VerticalAlignment)syntax.VerticalAlignment,
             FontSize = syntax.FontSize,
+            Padding = FromSyntaxThickness(syntax.Padding),
+            Margin = FromSyntaxThickness(syntax.Margin)
         };
 
         if (syntax.Content is XamlElementSyntax element)
@@ -92,7 +96,9 @@ public static class XamlFactory
             FontSize = syntax.FontSize,
             HorizontalAlignment = (HorizontalAlignment)syntax.HorizontalAlignment,
             VerticalAlignment = (VerticalAlignment)syntax.VerticalAlignment,
-            Text = syntax.Text
+            Text = syntax.Text,
+            Padding = FromSyntaxThickness(syntax.Padding),
+            Margin = FromSyntaxThickness(syntax.Margin)
         };
 
         return textBlock;
@@ -107,5 +113,10 @@ public static class XamlFactory
             XamlTextBlockSyntax textBlock => CreateTextBlock(textBlock),
             _ => throw new NotSupportedException($"Preview does not support {syntax.GetType().Name}.")
         };
+    }
+
+    private static Thickness FromSyntaxThickness(XamlBlocksCompiler.Models.Thickness thickness)
+    {
+        return new(thickness.Left, thickness.Top, thickness.Right, thickness.Bottom);
     }
 }

@@ -60,4 +60,14 @@ public static class RecentMappers
             FileContent = r.FileContent,
         })];
     }
+
+    public static Thickness FromSyntaxThickness(this XamlBlocksCompiler.Models.Thickness thickness)
+    {
+        return new(thickness.Left, thickness.Top, thickness.Right, thickness.Bottom);
+    }
+
+    public static XamlBlocksCompiler.Models.Thickness ToSyntaxThickness(this Thickness thickness)
+    {
+        return new(thickness.Left, thickness.Top, thickness.Right, thickness.Bottom);
+    }
 }

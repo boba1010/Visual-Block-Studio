@@ -7,6 +7,8 @@ public struct Color
     public byte B;
     public byte A;
 
+    public static Color Transparent => new(0, 0, 0, 0);
+
     private Color (byte r, byte g, byte b, byte a)
     {
         R = r;
@@ -15,10 +17,14 @@ public struct Color
         A = a;
     }
 
-    public static Color Transparent => new(0, 0, 0, 0);
     public static Color FromRgb(byte r, byte g, byte b) => new(r, g, b, 255);
-    public readonly string ToHex() => $"#{A:X2}{R:X2}{G:X2}{B:X2}";
-    public static Color FromHex(string hex)
+
+    public override readonly string ToString()
+    {
+        return $"#{A:X2}{R:X2}{G:X2}{B:X2}";
+    }
+
+    public static Color Parse(string hex)
     {
         if (hex.Length != 9 || hex[0] != '#')
             throw new FormatException("Expected #AARRGGBB.");
@@ -30,6 +36,7 @@ public struct Color
             Convert.ToByte(hex.Substring(1, 2), 16)  // A
         );
     }
+
     public static Color Create(byte r, byte g, byte b, byte a)
     {
         return new(r, g, b, a);
