@@ -13,5 +13,10 @@ public abstract class XamlControlSyntax(string name) : XamlElementSyntax(name)
     public Thickness Margin { get; set; } = new(0);
     public Thickness Padding { get; set; } = new(0);
 
+    public int Grid_Row { get; set; }
+    public int Grid_Column { get; set; }
+    public int Grid_RowSpan { get; set; } = 1;
+    public int Grid_ColumnSpan { get; set; } = 1;
+
     public XamlControlSyntax? Parent { get; set; }
 }

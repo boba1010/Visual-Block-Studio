@@ -203,6 +203,11 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
             && IsNamedType(named.TypeArguments[0], GridLengthTypeName);
     }
 
+    private static bool IsAttachedProperty(string name)
+    {
+        return name.Contains("_") && !name.EndsWith("_") && !name.StartsWith("_");
+    }
+
     // ------------------------------------------------------------
     // Serialization
     // ------------------------------------------------------------
@@ -219,6 +224,18 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
                 if (control.{{identifier}}.Count > 0)
                     writer.WriteAttributeString({{propertyName}}, string.Join(", ", control.{{identifier}}));
                 """);
+
+            return;
+        }
+
+        if (IsAttachedProperty(propertyName))
+        {
+            var name = propertyName.Split('_');
+            if (name.Length < 2)
+                throw new Exception("An attached property name cannot end with a '_'");
+
+            AppendLine(builder, 2,
+                $"writer.WriteAttributeString({name[0]}.{name[1]}, global::System.Convert.ToString(control.{identifier}, global::System.Globalization.CultureInfo.InvariantCulture));");
 
             return;
         }
@@ -272,6 +289,26 @@ public sealed class XamlMetadataGenerator : IIncrementalGenerator
         }
 
         string? assignment = null;
+
+        if (IsAttachedProperty(name))
+        {
+            var attachedName = name.Split('_');
+            if (attachedName.Length < 2)
+                return false;
+
+            string typeName = property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            assignment = $"control.{identifier} = {typeName}.Parse(value);";
+
+            AppendCode(builder, 3, $$"""
+                case {{attachedName[0]}}.{{attachedName[1]}}:
+                {
+                    {{assignment}}
+                    return true;
+                }
+                """);
+
+            return true;
+        }
 
         if (IsType(property.Type, SpecialType.System_String))
         {

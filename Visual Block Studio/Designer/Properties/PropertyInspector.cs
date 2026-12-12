@@ -1,9 +1,6 @@
 ﻿using Microsoft.UI;
 using System.Collections.ObjectModel;
-using System.Data;
-using System.Numerics.Colors;
 using Visual_Block_Studio.Helpers;
-using Windows.Security.Cryptography.Core;
 using XamlBlocksCompiler.Models;
 using XamlBlocksCompiler.Syntax.Controls;
 using GridLength = XamlBlocksCompiler.Syntax.Controls.GridLength;

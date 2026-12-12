@@ -63,6 +63,8 @@ public static class XamlFactory
                 grid.Children.Add(element);
         }
 
+        SetAttachedProps(grid, syntax);
+
         return grid;
     }
 
@@ -87,6 +89,8 @@ public static class XamlFactory
         else
             button.Content = syntax.Content;
 
+        SetAttachedProps(button, syntax);
+
         return button;
     }
 
@@ -107,6 +111,8 @@ public static class XamlFactory
             Margin = FromSyntaxThickness(syntax.Margin)
         };
 
+        SetAttachedProps(textBlock, syntax);
+
         return textBlock;
     }
 
@@ -119,6 +125,16 @@ public static class XamlFactory
             XamlTextBlockSyntax textBlock => CreateTextBlock(textBlock),
             _ => throw new NotSupportedException($"Preview does not support {syntax.GetType().Name}.")
         };
+    }
+
+    private static void SetAttachedProps(FrameworkElement element, XamlControlSyntax syntax)
+    {
+        Grid.SetColumn(element, syntax.Grid_Column);
+        Grid.SetRow(element, syntax.Grid_Row);
+        if (syntax.Grid_ColumnSpan > 0)
+            Grid.SetColumnSpan(element, syntax.Grid_ColumnSpan);
+        if (syntax.Grid_RowSpan > 0)
+            Grid.SetRowSpan(element, syntax.Grid_RowSpan);
     }
 
     private static Thickness FromSyntaxThickness(XamlBlocksCompiler.Models.Thickness thickness)
