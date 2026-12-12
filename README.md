@@ -145,6 +145,8 @@ VBS Gen2 is currently under development.
 | Property | Type | Example |
 |---|---|---|
 | `Background` | `Color` | `#FF236EFF` |
+| `RowDefinitions` | `List<GridLength>`| `Auto, *, Auto` |
+| `ColumnDefinitions` | `List<GridLength>`| `Auto, *, Auto` |
 
 
 ### Button
