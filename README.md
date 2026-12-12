@@ -139,6 +139,10 @@ VBS Gen2 is currently under development.
 | `HorizontalAlignment` | `Alignment` | `Center` |
 | `Padding` | `Thickness` | `0, 10, 0, 10` |
 | `Margin` | `Thickness` | `0, 0, 0, 80` |
+| `Grid_Row` | `int` | `1` |
+| `Grid_Column` | `int` | `0` |
+| `Grid_RowSpan` | `int` | `2` |
+| `Grid_ColumnSpan` | `int` | `3` |
 
 ### Grid
 
@@ -197,19 +201,38 @@ Examples:
 ## Example
 
 ```xml
-<Grid Background="#FF236EFF"
-      Width="200"
-      Height="120"
-      Padding="10, 10, 10, 10"
-      Margin="0, 0, 0, 0"
-      VerticalAlignment="Center"
-      HorizontalAlignment="Center">
+<Grid 
+Background="#FF236EFF"
+Width="200"
+Height="120"
+Padding="10, 10, 10, 10"
+Margin="0, 0, 0, 0"
+Grid.Row="0" 
+Grid.Column="0"
+Grid.RowSpan="1"
+Grid.ColumnSpan="1"
+VerticalAlignment="Center"
+HorizontalAlignment="Center"
+RowDefinitions="Auto, Auto">
 
-    <TextBlock Text="Hello, world!"
-               FontSize="16"
-               Foreground="#FFFFFFFF"
-               VerticalAlignment="Center"
-               HorizontalAlignment="Center" />
+    <TextBlock 
+	Grid.Row="0" 
+	Grid.Column="0"
+	Grid.RowSpan="1"
+	Grid.ColumnSpan="1"
+	Text="Hello, world!"
+	FontSize="16"
+	Foreground="#FFFFFFFF"
+	VerticalAlignment="Center"
+	HorizontalAlignment="Center" />
+	
+   <Button 
+   	Content="Click me!" 
+   	Grid.Row="1" 
+   	Grid.Column="0"
+   	Grid.RowSpan="1"
+   	Grid.ColumnSpan="1"
+   	HorizontalAlignment="Center" />
 </Grid>
 ```
 
