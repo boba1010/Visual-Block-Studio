@@ -30,15 +30,19 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
                 case "Content":
                     AddContentProperty(element, (XamlContentSyntax)control);
                     break;
+
                 case "Text":
                     AddTextProperty(element, (XamlTextBlockSyntax)control);
                     break;
+
                 case "FontSize":
                     AddFontSizeProperty(element, control);
                     break;
+
                 case "Background":
                     AddBackgroundProperty(element, control);
                     break;
+
                 case "Foreground":
                     {
                         if (control is XamlTextBlockSyntax text)
@@ -47,18 +51,29 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
                             AddForegroundProperty(element, content);
                         break;
                     }
+
                 case "RowDefinitions":
                 case "ColumnDefinitions":
                     AddGridDefinitionProperty(prop, (Grid)element, (XamlGridSyntax)control);
                     break;
+
+                case "Grid_Row":
+                case "Grid_Column":
+                case "Grid_RowSpan":
+                case "Grid_ColumnSpan":
+                    AddGridAttachedProperties(prop, element, syntax);
+                    break;
+
                 case "Width":
                 case "Height":
                     AddSizeProperty(prop, element, control);
                     break;
+
                 case "Padding":
                 case "Margin":
                     AddThicknessProperty(prop, element, control);
                     break;
+
                 case "VerticalAlignment":
                 case "HorizontalAlignment":
                     AddAlignmentProperty(prop, element, control);
@@ -388,7 +403,7 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
         propsContainer.Children.Add(editor);
     }
 
-    private void AddNumberProperty(string name, double value, Action<double> onChanged)
+    private void AddNumberProperty(string name, double value, Action<double> onChanged, double min = 0, bool disableIfNaN = true)
     {
         propsContainer.Children.Add(new TextBlock
         {
@@ -400,10 +415,10 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
 
         var editor = new NumberBox
         {
-            Value = double.IsNaN(value) ? 0 : value,
-            Minimum = 0,
+            Value = double.IsNaN(value) ? min : value,
+            Minimum = min,
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-            IsEnabled = !double.IsNaN(value),
+            IsEnabled = !double.IsNaN(value) && disableIfNaN,
             VerticalAlignment = VerticalAlignment.Center
         };
 
@@ -731,6 +746,68 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
             defEditField.IsEnabled = isNotEmpty;
             typeBox.IsEnabled = isNotEmpty;
             removeBtn.IsEnabled = isNotEmpty;
+        }
+    }
+
+    private void AddGridAttachedProperties(string name, FrameworkElement element, XamlControlSyntax syntax)
+    {
+        switch (name)
+        {
+            case "Grid_Row":
+                AddNumberProperty("Grid.Row", syntax.Grid_Row, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        if (value < 0)
+                            return;
+
+                        syntax.Grid_Row = (int)value;
+                        Grid.SetRow(element, (int)value);
+                    });
+                }, disableIfNaN: false);
+                break;
+
+            case "Grid_Column":
+                AddNumberProperty("Grid.Column", syntax.Grid_Column, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        if (value < 0)
+                            return;
+
+                        syntax.Grid_Column = (int)value;
+                        Grid.SetColumn(element, (int)value);
+                    });
+                }, disableIfNaN: false);
+                break;
+
+            case "Grid_RowSpan":
+                AddNumberProperty("Grid.RowSpan", syntax.Grid_RowSpan, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        if (value < 1)
+                            return;
+
+                        syntax.Grid_RowSpan = (int)value;
+                        Grid.SetRowSpan(element, (int)value);
+                    });
+                }, min: 1, disableIfNaN: false);
+                break;
+
+            case "Grid_ColumnSpan":
+                AddNumberProperty("Grid.ColumnSpan", syntax.Grid_ColumnSpan, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        if (double.IsNaN(value) || value < 1)
+                            return;
+
+                        syntax.Grid_ColumnSpan = (int)value;
+                        Grid.SetColumnSpan(element, (int)value);
+                    });
+                }, min: 1, disableIfNaN: false);
+                break;
         }
     }
 
