@@ -1,7 +1,12 @@
 ﻿using Microsoft.UI;
+using System.Collections.ObjectModel;
+using System.Data;
+using System.Numerics.Colors;
 using Visual_Block_Studio.Helpers;
+using Windows.Security.Cryptography.Core;
 using XamlBlocksCompiler.Models;
 using XamlBlocksCompiler.Syntax.Controls;
+using GridLength = XamlBlocksCompiler.Syntax.Controls.GridLength;
 using Thickness = XamlBlocksCompiler.Models.Thickness;
 
 namespace Visual_Block_Studio.Designer.Properties;
@@ -45,10 +50,10 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
                             AddForegroundProperty(element, content);
                         break;
                     }
-                //case "RowDefinitions":
-                //case "ColumnDefinitions":
-                //    AddGridDefinitionProperty(element, (XamlGridSyntax)control, prop);
-                //    break;
+                case "RowDefinitions":
+                case "ColumnDefinitions":
+                    AddGridDefinitionProperty(prop, (Grid)element, (XamlGridSyntax)control);
+                    break;
                 case "Width":
                 case "Height":
                     AddSizeProperty(prop, element, control);
@@ -276,6 +281,38 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
                     {
                         syntax.HorizontalAlignment = value;
                         element.HorizontalAlignment = (HorizontalAlignment)value;
+                    });
+                });
+                break;
+        }
+    }
+
+    private void AddGridDefinitionProperty(string name, Grid element, XamlGridSyntax syntax)
+    {
+        switch (name)
+        {
+            case "RowDefinitions":
+                AddGridDefinitionProperty("Row Definitions", syntax.RowDefinitions, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        syntax.RowDefinitions = value;
+                        element.RowDefinitions.Clear();
+                        foreach (var def in value)
+                            element.RowDefinitions.Add(new() { Height = new(def.Value, (Microsoft.UI.Xaml.GridUnitType)def.GridUnitType)});
+                    });
+                });
+                break;
+
+            case "ColumnDefinitions":
+                AddGridDefinitionProperty("Column Definitions", syntax.ColumnDefinitions, value =>
+                {
+                    OnPropertyChanged(() =>
+                    {
+                        syntax.ColumnDefinitions = value;
+                        element.ColumnDefinitions.Clear();
+                        foreach (var def in value)
+                            element.ColumnDefinitions.Add(new() { Width = new(def.Value, (Microsoft.UI.Xaml.GridUnitType)def.GridUnitType) });
                     });
                 });
                 break;
@@ -516,6 +553,188 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
         container.Children.Add(bottomField);
 
         propsContainer.Children.Add(container);
+    }
+
+    private void AddGridDefinitionProperty(string name, List<GridLength> value, Action<List<GridLength>> onChanged)
+    {
+        propsContainer.Children.Add(new TextBlock
+        {
+            Text = name,
+            FontSize = 13
+        });
+
+        var container = new Grid() { ColumnSpacing = 5, RowSpacing = 5 };
+        container.ColumnDefinitions.Add(new() { Width = new(1, Microsoft.UI.Xaml.GridUnitType.Star) });
+        container.ColumnDefinitions.Add(new() { Width = new(1, Microsoft.UI.Xaml.GridUnitType.Auto) });
+        container.RowDefinitions.Add(new() { Height = new(1, Microsoft.UI.Xaml.GridUnitType.Star) });
+        container.RowDefinitions.Add(new() { Height = new(1, Microsoft.UI.Xaml.GridUnitType.Star) });
+
+        var defs = new ObservableCollection<GridLength>();
+        foreach (var def in value)
+            defs.Add(def);
+
+        var definitionsBox = new ComboBox
+        {
+            Header = "Definitions",
+            ItemsSource = defs,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            SelectedIndex = 0,
+            IsEnabled = defs.Count > 0
+        };
+
+        if (App.Current.Resources.TryGetValue("GridLengthTemplate", out object resource)
+            && resource is DataTemplateSelector template)
+            definitionsBox.ItemTemplateSelector = template;
+
+        var actionContainer = new StackPanel() { Spacing = 5, Orientation = Orientation.Horizontal };
+
+        var addBtn = new Button
+        {
+            Content = new SymbolIcon(Symbol.Add),
+            Padding = new(2),
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Bottom
+        };
+
+        GridLength? selectedDef = value.Count > 0 ? value[0] : null;
+
+        var removeBtn = new Button
+        {
+            Content = new SymbolIcon(Symbol.Remove),
+            Padding = new(2),
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsEnabled = selectedDef is not null
+        };
+        
+        var defEditField = new NumberBox() { Value = selectedDef?.Value ?? 0, IsEnabled = selectedDef is not null, Header = "Value" };
+
+        var typeBox = new ComboBox() 
+        { 
+            ItemsSource = Enum.GetValues<XamlBlocksCompiler.Syntax.Controls.GridUnitType>(),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsEnabled = selectedDef is not null,
+            SelectedIndex = (int)(selectedDef?.GridUnitType ?? 0)
+        };
+
+        bool isUpdating = false;
+        var isNotEmpty = defs.Count > 0;
+
+        typeBox.SelectionChanged += (_, _) =>
+        {
+            if (isUpdating)
+                return;
+
+            int index = definitionsBox.SelectedIndex;
+            if (index >= 0 && index < defs.Count && typeBox.SelectedItem is XamlBlocksCompiler.Syntax.Controls.GridUnitType newUnit)
+            {
+                isUpdating = true;
+                try
+                {
+                    defs[index] = defs[index].WithType(newUnit);
+                    definitionsBox.SelectedIndex = index;
+                    defEditField.IsEnabled = newUnit != XamlBlocksCompiler.Syntax.Controls.GridUnitType.Auto;
+                    onChanged([.. defs]);
+                }
+                finally
+                {
+                    isUpdating = false;
+                }
+            }
+        };
+
+        addBtn.Click += (_, _) =>
+        {
+            defs.Add(new(1, XamlBlocksCompiler.Syntax.Controls.GridUnitType.Auto));
+            definitionsBox.ItemsSource = defs;
+            typeBox.SelectedValue = XamlBlocksCompiler.Syntax.Controls.GridUnitType.Auto;
+
+            UpdateState();
+
+            onChanged([.. defs]);
+        };
+
+        removeBtn.Click += (_, _) =>
+        {
+            var index = definitionsBox.SelectedIndex;
+
+            if (!(index >= 0 && index < defs.Count))
+                return;
+
+            defs.RemoveAt(index);
+
+            UpdateState();
+
+            onChanged([.. defs]);
+        };
+
+        definitionsBox.SelectionChanged += (_, _) =>
+        {
+            if (definitionsBox.SelectedValue is GridLength def)
+            {
+                isUpdating = true;
+                try
+                {
+                    defEditField.Value = def.Value;
+                    defEditField.IsEnabled = def.GridUnitType != XamlBlocksCompiler.Syntax.Controls.GridUnitType.Auto;
+                }
+                finally
+                {
+                    isUpdating = false;
+                }
+            }
+        };
+
+        defEditField.ValueChanged += (_, args) =>
+        {
+            if (isUpdating)
+                return;
+
+            int index = definitionsBox.SelectedIndex;
+            if (index >= 0 && index < defs.Count && !double.IsNaN(args.NewValue))
+            {
+                isUpdating = true;
+                try
+                {
+                    defs[index] = defs[index].WithValue(args.NewValue);
+                    definitionsBox.SelectedIndex = index;
+                    onChanged([.. defs]);
+                }
+                finally
+                {
+                    isUpdating = false;
+                }
+            }
+        };
+
+        actionContainer.Children.Add(addBtn);
+        actionContainer.Children.Add(removeBtn);
+
+        Grid.SetColumn(definitionsBox, 0);
+        Grid.SetColumn(defEditField, 0);
+        Grid.SetColumn(actionContainer, 1);
+        Grid.SetColumn(typeBox, 1);
+
+        Grid.SetRow(definitionsBox, 0);
+        Grid.SetRow(actionContainer, 0);
+        Grid.SetRow(defEditField, 1);
+        Grid.SetRow(typeBox, 1);
+
+        container.Children.Add(definitionsBox);
+        container.Children.Add(actionContainer);
+        container.Children.Add(defEditField);
+        container.Children.Add(typeBox);
+
+        propsContainer.Children.Add(container);
+
+        void UpdateState()
+        {
+            isNotEmpty = defs.Count > 0;
+            definitionsBox.IsEnabled = isNotEmpty;
+            defEditField.IsEnabled = isNotEmpty;
+            typeBox.IsEnabled = isNotEmpty;
+            removeBtn.IsEnabled = isNotEmpty;
+        }
     }
 
     private void OnPropertyChanged(Action update)

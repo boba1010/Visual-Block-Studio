@@ -3,25 +3,24 @@
 [XamlControl]
 public sealed class XamlGridSyntax : XamlPanelSyntax
 {
-    public List<GridLength> RowDefinitions { get; } = [];
-    public List<GridLength> ColumnDefinitions { get; } = [];
+    public List<GridLength> RowDefinitions { get; set; } = [];
+    public List<GridLength> ColumnDefinitions { get; set; } = [];
 
     public XamlGridSyntax() : base("Grid")
     {
     }
 }
 
-public struct GridLength
+public readonly struct GridLength(double value, GridUnitType type)
 {
-    private readonly double _unitValue;
-    private readonly GridUnitType _unitType;
+    private readonly double _unitValue = value;
     private static readonly GridLength s_auto = new(1.0, GridUnitType.Auto);
 
     public double Value
     {
         get
         {
-            if (_unitType != GridUnitType.Auto)
+            if (type != GridUnitType.Auto)
             {
                 return _unitValue;
             }
@@ -30,26 +29,17 @@ public struct GridLength
         }
     }
 
-    public GridUnitType GridUnitType => _unitType;
-
-    public bool IsAbsolute => _unitType == GridUnitType.Pixel;
-
-    public bool IsAuto => _unitType == GridUnitType.Auto;
-
-    public bool IsStar => _unitType == GridUnitType.Star;
+    public GridUnitType GridUnitType => type;
 
     public static GridLength Auto => s_auto;
-
 
     public GridLength(double pixels) : this(pixels, GridUnitType.Pixel)
     {
     }
 
-    public GridLength(double value, GridUnitType type)
-    {
-        _unitType = type;
-        _unitValue = value;
-    }
+    public GridLength WithValue(double newValue) => type == GridUnitType.Auto ? s_auto : new GridLength(newValue, type);
+
+    public GridLength WithType(GridUnitType type) => type == GridUnitType.Auto ? s_auto : new GridLength(Value, type);
 
     public static GridLength Parse(string value)
     {

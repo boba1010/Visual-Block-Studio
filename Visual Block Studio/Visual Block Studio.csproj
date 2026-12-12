@@ -17,8 +17,7 @@
 		<OptimizationPreference>Size</OptimizationPreference>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
-		<!-- <WindowsPackageType>None</WindowsPackageType> -->
-		<WindowsPackageType>MSIX</WindowsPackageType>
+		<WindowsPackageType>None</WindowsPackageType>
 
 		<EnableMsixTooling>true</EnableMsixTooling>
 
@@ -27,6 +26,7 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
   <ItemGroup>
+    <None Remove="templates\GridDefinitionsTemplates.xaml" />
     <None Remove="Views\Controls\Badge.xaml" />
     <None Remove="Views\Controls\CreateFileDialog.xaml" />
     <None Remove="Views\Controls\OpenFileDialog.xaml" />
@@ -83,6 +83,11 @@
     <ProjectReference Include="..\XamlPreviewer\XamlPreviewer.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Page Update="templates\GridDefinitionsTemplates.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
     <Page Update="Views\Controls\OpenFileDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -113,6 +118,7 @@
         <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
         <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
 		<DebugType Condition="'$(Configuration)' == 'Release'">None</DebugType>
+		<AppxAutoIncrementPackageRevision>True</AppxAutoIncrementPackageRevision>
     </PropertyGroup>
 
 	<PropertyGroup Condition="'$(WindowsPackageType)' == 'MSIX'">

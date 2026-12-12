@@ -48,8 +48,14 @@ public static class XamlFactory
             HorizontalAlignment = (HorizontalAlignment)syntax.HorizontalAlignment,
             VerticalAlignment = (VerticalAlignment)syntax.VerticalAlignment,
             Padding = FromSyntaxThickness(syntax.Padding),
-            Margin = FromSyntaxThickness(syntax.Margin)
+            Margin = FromSyntaxThickness(syntax.Margin),
         };
+
+        foreach (var def in syntax.RowDefinitions)
+            grid.RowDefinitions.Add(new() { Height = new(def.Value, (Microsoft.UI.Xaml.GridUnitType)def.GridUnitType)});
+
+        foreach (var def in syntax.ColumnDefinitions)
+            grid.ColumnDefinitions.Add(new() { Width = new(def.Value, (Microsoft.UI.Xaml.GridUnitType)def.GridUnitType)});
 
         foreach (var child in syntax.Children)
         {

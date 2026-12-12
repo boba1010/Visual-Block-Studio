@@ -3,15 +3,16 @@
     x:Class="Visual_Block_Studio.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:Visual_Block_Studio" 
-    xmlns:localcontrols="using:Visual_Block_Studio.Controls"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls" 
-    xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals">
-    
+    xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
+    xmlns:syntax="using:XamlBlocksCompiler.Syntax.Controls"
+    xmlns:templates="using:Visual_Block_Studio.templates">
+
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <templates:GridDefinitionsTemplates />
             </ResourceDictionary.MergedDictionaries>
 
             <Style x:Key="PaneToggleButtonStyle" TargetType="Button">
@@ -507,7 +508,7 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
-            </Style>    
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
