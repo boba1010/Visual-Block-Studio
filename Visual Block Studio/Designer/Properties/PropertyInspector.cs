@@ -61,6 +61,9 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
                 case "Grid_Column":
                 case "Grid_RowSpan":
                 case "Grid_ColumnSpan":
+                    if (element.Parent is not Grid || syntax.Parent is not XamlGridSyntax)
+                        break;
+
                     AddGridAttachedProperties(prop, element, syntax);
                     break;
 
@@ -418,7 +421,7 @@ public sealed class PropertyInspector(Panel propsContainer, XamlDesignerDocument
             Value = double.IsNaN(value) ? min : value,
             Minimum = min,
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-            IsEnabled = !double.IsNaN(value) && disableIfNaN,
+            IsEnabled = !double.IsNaN(value) && !disableIfNaN,
             VerticalAlignment = VerticalAlignment.Center
         };
 
